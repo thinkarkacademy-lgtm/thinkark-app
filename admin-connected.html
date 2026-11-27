@@ -329,6 +329,12 @@ body{font-family:Barlow,sans-serif;background:var(--cream-mid);color:var(--navy)
       <option value="10">Class 10</option><option value="11">Class 11</option><option value="12">Class 12</option>
       <option value="13">Dropper</option>
     </select>
+    <select id="cf-board" onchange="renderContent()" style="padding:7px 12px;border:1.5px solid var(--border);border-radius:9px;font-family:Barlow,sans-serif;font-size:0.82rem;color:var(--navy);background:white;outline:none;">
+      <option value="">All Boards</option>
+      <option value="CBSE">CBSE</option>
+      <option value="ICSE">ICSE</option>
+      <option value="All">Common (All Boards)</option>
+    </select>
     <select id="cf-subject" onchange="renderContent()" style="padding:7px 12px;border:1.5px solid var(--border);border-radius:9px;font-family:Barlow,sans-serif;font-size:0.82rem;color:var(--navy);background:white;outline:none;">
       <option value="">All Subjects</option>
     </select>
@@ -2135,6 +2141,7 @@ function renderContent() {
   const isAdmin = adminData && adminData.role === 'admin';
   const showPending = contentTab === 'pending';
   const cfClass = (document.getElementById('cf-class')||{}).value || '';
+  const cfBoard = (document.getElementById('cf-board')||{}).value || '';
   const cfSubject = (document.getElementById('cf-subject')||{}).value || '';
   const cfFolder = (document.getElementById('cf-folder')||{}).value || '';
   const filtered = allContent.filter(function(c) {
@@ -2144,6 +2151,7 @@ function renderContent() {
       if (!c.is_published) return false;
     }
     if (cfClass && String(c.class_level||'') !== cfClass) return false;
+    if (cfBoard && (c.board||'All') !== cfBoard) return false;
     if (cfSubject && (c.subjects ? c.subjects.name : '') !== cfSubject) return false;
     if (cfFolder && (c.folder||'') !== cfFolder) return false;
     return true;
@@ -2190,6 +2198,7 @@ function renderContent() {
 
 function clearContentFilters() {
   const cf = document.getElementById('cf-class'); if (cf) cf.value = '';
+  const cb = document.getElementById('cf-board'); if (cb) cb.value = '';
   const cs = document.getElementById('cf-subject'); if (cs) cs.value = '';
   const cff = document.getElementById('cf-folder'); if (cff) cff.value = '';
   renderContent();
