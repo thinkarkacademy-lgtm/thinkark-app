@@ -1729,6 +1729,29 @@ function populateSubjectDropdowns() {
       exSel.appendChild(opt);
     });
   }
+
+  // For offline marks modal subject
+  const mSel = document.getElementById('m-subject');
+  if (mSel) {
+    mSel.innerHTML = '<option value="">Select…</option>';
+    const seen2 = new Set();
+    // First add subjects from DB (with real IDs)
+    allSubjects.forEach(function(s) {
+      if (seen2.has(s.name)) return;
+      seen2.add(s.name);
+      const opt = document.createElement('option');
+      opt.value = s.id; opt.textContent = s.name;
+      mSel.appendChild(opt);
+    });
+    // Then add KNOWN_SUBJECTS not already in list
+    KNOWN_SUBJECTS.forEach(function(name) {
+      if (seen2.has(name)) return;
+      seen2.add(name);
+      const opt = document.createElement('option');
+      opt.value = name; opt.textContent = name;
+      mSel.appendChild(opt);
+    });
+  }
 }
 
 function updateSubjectsByClass() {
