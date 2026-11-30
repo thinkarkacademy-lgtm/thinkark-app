@@ -1029,8 +1029,28 @@ body{font-family:Barlow,sans-serif;background:var(--cream-mid);color:var(--navy)
     <div id="subj-section" style="display:none;">
       <div style="border-top:1px solid var(--border);padding-top:16px;margin-bottom:14px;">
         <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--navy);margin-bottom:10px;">Question Paper</div>
-        <div class="fgroup"><label>Question Paper URL (PDF link)</label><input id="ex-paper-url" type="url" placeholder="Paste a publicly accessible PDF URL"></div>
-        <div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">Upload the PDF to Google Drive or Dropbox and paste the direct link. Students will see it in their exam screen.</div>
+        <!-- Toggle: Upload vs Link -->
+        <div style="display:flex;gap:0;margin-bottom:12px;border:1.5px solid var(--border);border-radius:9px;overflow:hidden;width:fit-content;">
+          <button id="paper-tab-upload" onclick="setPaperTab('upload')" style="padding:7px 18px;font-size:0.78rem;font-weight:700;border:none;cursor:pointer;background:var(--navy);color:white;font-family:Barlow,sans-serif;">📤 Upload File</button>
+          <button id="paper-tab-link" onclick="setPaperTab('link')" style="padding:7px 18px;font-size:0.78rem;font-weight:700;border:none;cursor:pointer;background:transparent;color:var(--muted);font-family:Barlow,sans-serif;">🔗 Paste Link</button>
+        </div>
+        <!-- Upload panel -->
+        <div id="paper-upload-panel">
+          <div id="paper-drop-zone" onclick="document.getElementById('ex-paper-file').click()" style="border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;cursor:pointer;background:rgba(26,46,90,0.02);transition:border-color 0.2s" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border)'">
+            <div style="font-size:1.6rem;margin-bottom:6px">📄</div>
+            <div style="font-size:0.82rem;font-weight:600;color:var(--navy)">Click to choose file</div>
+            <div style="font-size:0.72rem;color:var(--muted);margin-top:3px">PDF or Word (.pdf, .doc, .docx) · Max 20MB</div>
+          </div>
+          <input type="file" id="ex-paper-file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="handlePaperFileChosen(this)">
+          <div id="paper-upload-status" style="margin-top:8px;font-size:0.78rem;min-height:20px;"></div>
+        </div>
+        <!-- Link panel -->
+        <div id="paper-link-panel" style="display:none">
+          <div class="fgroup"><input id="ex-paper-url" type="url" placeholder="Paste a publicly accessible PDF URL" style="margin-bottom:0" oninput="document.getElementById('ex-paper-url-final').value=this.value.trim()"></div>
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">Paste a direct link from Google Drive, Dropbox, or any public URL.</div>
+        </div>
+        <!-- Hidden field holds the final URL regardless of method -->
+        <input type="hidden" id="ex-paper-url-final">
         <div style="margin-top:14px;" class="form-row fr2">
           <div class="fgroup"><label>Submission Opens</label><input id="ex-start" type="datetime-local"></div>
           <div class="fgroup"><label>Submission Deadline</label><input id="ex-end" type="datetime-local"></div>
@@ -2737,6 +2757,43 @@ function setExamType(type) {
   document.getElementById('type-mcq').style.background = type === 'mcq' ? 'rgba(26,46,90,0.05)' : 'white';
   document.getElementById('type-subj').style.borderColor = type === 'subjective' ? 'var(--navy)' : 'var(--border)';
   document.getElementById('type-subj').style.background = type === 'subjective' ? 'rgba(26,46,90,0.05)' : 'white';
+  // Reset paper section when switching exam type
+  if (type === 'subjective') setPaperTab('upload');
+}
+
+function setPaperTab(tab) {
+  const uploadPanel = document.getElementById('paper-upload-panel');
+  const linkPanel = document.getElementById('paper-link-panel');
+  const tabUpload = document.getElementById('paper-tab-upload');
+  const tabLink = document.getElementById('paper-tab-link');
+  if (!uploadPanel) return;
+  if (tab === 'upload') {
+    uploadPanel.style.display = ''; linkPanel.style.display = 'none';
+    tabUpload.style.background = 'var(--navy)'; tabUpload.style.color = 'white';
+    tabLink.style.background = 'transparent'; tabLink.style.color = 'var(--muted)';
+  } else {
+    uploadPanel.style.display = 'none'; linkPanel.style.display = '';
+    tabLink.style.background = 'var(--navy)'; tabLink.style.color = 'white';
+    tabUpload.style.background = 'transparent'; tabUpload.style.color = 'var(--muted)';
+  }
+}
+
+async function handlePaperFileChosen(inp) {
+  if (!inp.files || !inp.files[0]) return;
+  const file = inp.files[0];
+  const maxMB = 20;
+  if (file.size > maxMB * 1024 * 1024) { toast('File too large (max 20MB).', 'error'); return; }
+  const statusEl = document.getElementById('paper-upload-status');
+  const dropZone = document.getElementById('paper-drop-zone');
+  statusEl.innerHTML = '<span style="color:var(--navy)">⏳ Uploading…</span>';
+  const ext = file.name.split('.').pop().toLowerCase();
+  const path = `papers/${Date.now()}_${file.name.replace(/\s+/g,'_')}`;
+  const { error } = await sb.storage.from('notes').upload(path, file, { upsert: true, contentType: file.type });
+  if (error) { statusEl.innerHTML = `<span style="color:var(--red)">Upload failed: ${error.message}</span>`; return; }
+  const { data: { publicUrl } } = sb.storage.from('notes').getPublicUrl(path);
+  document.getElementById('ex-paper-url-final').value = publicUrl;
+  dropZone.innerHTML = `<div style="font-size:1.4rem">✅</div><div style="font-size:0.82rem;font-weight:600;color:var(--green);margin-top:4px">${file.name}</div><div style="font-size:0.7rem;color:var(--muted);margin-top:2px">Uploaded · <span style="cursor:pointer;text-decoration:underline" onclick="document.getElementById('ex-paper-file').click()">Change</span></div>`;
+  statusEl.innerHTML = '';
 }
 
 // Excel upload using SheetJS
@@ -2864,7 +2921,7 @@ async function createExam() {
     is_published: true,
     type: currentExamType,
     exam_type: currentExamType,
-    paper_url: currentExamType === 'subjective' ? (document.getElementById('ex-paper-url').value.trim() || null) : null,
+    paper_url: currentExamType === 'subjective' ? (document.getElementById('ex-paper-url-final').value.trim() || document.getElementById('ex-paper-url')?.value.trim() || null) : null,
     start_time: currentExamType === 'subjective' ? (document.getElementById('ex-start').value || null) : null,
     end_time: currentExamType === 'subjective' ? (document.getElementById('ex-end').value || null) : null,
   }).select().single();
@@ -3725,6 +3782,13 @@ function openModal(id) {
     setExamType('mcq');
     const es = document.getElementById('excel-status'); if(es) es.style.display='none';
     const ql = document.getElementById('questions-list'); if(ql) ql.innerHTML='';
+    // Reset paper upload section
+    const dz = document.getElementById('paper-drop-zone');
+    if (dz) dz.innerHTML = '<div style="font-size:1.6rem;margin-bottom:6px">📄</div><div style="font-size:0.82rem;font-weight:600;color:var(--navy)">Click to choose file</div><div style="font-size:0.72rem;color:var(--muted);margin-top:3px">PDF or Word (.pdf, .doc, .docx) · Max 20MB</div>';
+    const pf = document.getElementById('ex-paper-file'); if(pf) pf.value='';
+    const pu = document.getElementById('ex-paper-url'); if(pu) pu.value='';
+    const puf = document.getElementById('ex-paper-url-final'); if(puf) puf.value='';
+    const ps = document.getElementById('paper-upload-status'); if(ps) ps.innerHTML='';
     populateSubjectDropdowns();
   }
   if (id==='modal-upload') {
