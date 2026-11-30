@@ -271,7 +271,7 @@ body{font-family:Barlow,sans-serif;background:var(--cream-mid);color:var(--navy)
     <button onclick="document.getElementById('sf-class').value='';document.getElementById('sf-board').value='';document.getElementById('sf-search').value='';document.getElementById('sf-status').value='active';renderStudents();" style="padding:6px 10px;background:none;border:1px solid var(--border);border-radius:8px;font-size:0.78rem;color:var(--muted);cursor:pointer">✕ Clear</button>
     <span id="students-count" style="margin-left:auto;font-size:0.78rem;color:var(--muted)"></span>
   </div>
-  <div class="card tbl-wrap" style="padding:0;overflow-x:auto;"><table class="tbl"><thead><tr><th style="padding-left:20px">Student</th><th>Roll No</th><th>Programs</th><th>Board</th><th>Parent Phone</th><th>Acct. Created</th><th>Actions</th></tr></thead><tbody id="students-tbody"><tr><td colspan="7"><div class="skeleton" style="height:200px;margin:16px;border-radius:8px;"></div></td></tr></tbody></table></div>
+  <div class="card tbl-wrap" style="padding:0;overflow-x:auto;"><table class="tbl"><thead><tr><th style="padding-left:20px">Student</th><th>Roll No</th><th>Programs</th><th>Board</th><th>School</th><th>Parent Phone</th><th>Acct. Created</th><th>Actions</th></tr></thead><tbody id="students-tbody"><tr><td colspan="8"><div class="skeleton" style="height:200px;margin:16px;border-radius:8px;"></div></td></tr></tbody></table></div>
 </div>
 
 <!-- ATTENDANCE -->
@@ -758,6 +758,7 @@ body{font-family:Barlow,sans-serif;background:var(--cream-mid);color:var(--navy)
       <div class="fgroup"><label>Parent Name</label><input id="s-pname" type="text" placeholder="Parent / Guardian name"></div>
       <div class="fgroup"><label>Parent Phone</label><input id="s-pphone" type="tel" placeholder="+91 XXXXX XXXXX"></div>
     </div>
+    <div class="fgroup" style="margin-bottom:14px"><label>School Name <span style="font-weight:400;color:var(--muted)">(optional)</span></label><input id="s-school" type="text" placeholder="e.g. DPS RK Puram, St. Xavier's School"></div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('modal-add-student');sEmailManual=false;setEmailStatus('s-email-status','','');document.getElementById('s-email').setAttribute('readonly','');document.getElementById('s-email').style.background='rgba(26,46,90,0.03)'">Cancel</button>
       <button class="btn btn-primary" onclick="addStudent()">Create Account</button>
@@ -795,6 +796,7 @@ body{font-family:Barlow,sans-serif;background:var(--cream-mid);color:var(--navy)
       <div class="fgroup"><label>Date of Birth</label><input id="es-dob" type="date"></div>
       <div class="fgroup"><label>Joining Date</label><input id="es-admission" type="date"><div style="font-size:0.7rem;color:var(--muted);margin-top:3px;">When student joined ThinkArk</div></div>
     </div>
+    <div class="fgroup" style="margin-top:4px;margin-bottom:4px"><label>School Name <span style="font-weight:400;color:var(--muted)">(optional)</span></label><input id="es-school" type="text" placeholder="e.g. DPS RK Puram, St. Xavier's School"></div>
     <div style="border-top:1px solid var(--border);margin:16px 0 12px;padding-top:12px;">
       <div style="font-size:0.75rem;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px">Reset Password (optional)</div>
       <div class="fgroup"><input id="es-pw" type="password" placeholder="Leave blank to keep current password"></div>
@@ -1886,7 +1888,7 @@ function renderStudents() {
   if (countEl) countEl.textContent = list.length + ' of ' + allStudents.length + ' students';
 
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--muted)">No students match the filter.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">No students match the filter.</td></tr>';
     return;
   }
   tbody.innerHTML = '';
@@ -1895,13 +1897,14 @@ function renderStudents() {
     const roll = s.roll_number || '—';
     const prog = s.enrollments && s.enrollments.length ? s.enrollments.map(function(e){return e.programs?e.programs.name:'';}).filter(Boolean).join(', ') : '-';
     const board = s.primary_board || '-';
+    const school = s.school || '-';
     const phone = s.parent_phone || '-';
     const joined = s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN') : '-';
     const isInactive = s.is_active === false;
     const inactiveBadge = isInactive ? ' <span style="display:inline-block;padding:1px 6px;background:rgba(224,82,82,0.1);color:var(--red);border:1px solid rgba(224,82,82,0.25);border-radius:4px;font-size:0.68rem;font-weight:600;vertical-align:middle;margin-left:4px">Inactive</span>' : '';
     const tr = document.createElement('tr');
     if (isInactive) tr.style.opacity = '0.65';
-    tr.innerHTML = '<td style="padding-left:20px;font-weight:700">'+name+inactiveBadge+'</td><td style="font-family:monospace;font-size:0.82rem;color:var(--muted)">'+roll+'</td><td>'+prog+'</td><td>'+board+'</td><td>'+phone+'</td><td style="color:var(--muted);font-size:0.82rem">'+joined+'</td><td></td>';
+    tr.innerHTML = '<td style="padding-left:20px;font-weight:700">'+name+inactiveBadge+'</td><td style="font-family:monospace;font-size:0.82rem;color:var(--muted)">'+roll+'</td><td>'+prog+'</td><td>'+board+'</td><td style="font-size:0.82rem;color:var(--muted)">'+school+'</td><td>'+phone+'</td><td style="color:var(--muted);font-size:0.82rem">'+joined+'</td><td></td>';
     if (adminData && adminData.role === 'admin') {
       const editBtn = document.createElement('button');
       editBtn.textContent = 'Edit';
@@ -1954,6 +1957,7 @@ function openEditStudentModal(s) {
   document.getElementById('es-pphone').value = s.parent_phone || '';
   document.getElementById('es-dob').value = s.date_of_birth ? s.date_of_birth.substring(0,10) : '';
   document.getElementById('es-admission').value = s.admission_date ? s.admission_date.substring(0,10) : '';
+  document.getElementById('es-school').value = s.school || '';
   document.getElementById('es-pw').value = '';
   // Set competitive exam from enrollments
   const compEnroll = s.enrollments ? s.enrollments.find(function(e){ return e.programs && ['JEE','NEET','CUET','CLAT','IPMAT'].includes(e.programs.name); }) : null;
@@ -2020,6 +2024,7 @@ async function saveEditStudent() {
   const pphone = document.getElementById('es-pphone').value.trim();
   const dob = document.getElementById('es-dob').value;
   const admission = document.getElementById('es-admission').value;
+  const school = document.getElementById('es-school').value.trim();
   const pw = document.getElementById('es-pw').value;
 
   if (!fname) { alert('First name is required.'); return; }
@@ -2036,7 +2041,8 @@ async function saveEditStudent() {
       parent_name: pname || null,
       parent_phone: pphone || null,
       date_of_birth: dob || null,
-      admission_date: admission || null
+      admission_date: admission || null,
+      school: school || null
     }).eq('id', id);
     if (sErr) throw sErr;
 
@@ -2069,6 +2075,7 @@ async function addStudent() {
   const comp = document.getElementById('s-comp').value;
   const pname = document.getElementById('s-pname').value.trim();
   const pphone = document.getElementById('s-pphone').value.trim();
+  const school = document.getElementById('s-school').value.trim();
 
   if (!fname || !cls) { alert('First name and class are required.'); return; }
 
@@ -2114,10 +2121,15 @@ async function addStudent() {
     // Set final password to FirstName+last4roll
     await sb.rpc('reset_user_password', { p_user_id: userId, p_new_password: autoPassword });
 
+    // Save school if provided
+    if (school && stuRow) {
+      await sb.from('students').update({ school: school }).eq('user_id', userId);
+    }
+
     toast('Student created! Roll No: ' + roll);
     alert('Student account created!\n\nRoll Number: ' + roll + '\nPassword: ' + autoPassword + '\n\nShare these with the student. They log in with Roll Number + Password.');
 
-    ['s-fname','s-lname','s-phone','s-pname','s-pphone','s-email'].forEach(function(id) {
+    ['s-fname','s-lname','s-phone','s-pname','s-pphone','s-email','s-school'].forEach(function(id) {
       const el = document.getElementById(id); if (el) el.value = '';
     });
     sEmailManual = false;

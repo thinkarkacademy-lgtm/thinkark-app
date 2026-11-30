@@ -942,6 +942,7 @@ function renderProfile() {
   document.getElementById('prof-details-list').innerHTML = [
     ['Roll Number', studentData.roll_number || '—'], ['Full Name', name], ['Email', studentData.email], ['Class', classLabel || '—'],
     ['Board', studentData.primary_board || '—'],
+    ['School', studentData.school || '—'],
     ['Parent Name', studentData.parent_name||'—'], ['Parent Phone', studentData.parent_phone||'—'],
     ['Admission Date', studentData.admission_date ? new Date(studentData.admission_date).toLocaleDateString('en-IN') : '—']
   ].map(([k,v],i,a)=>`<div style="display:flex;justify-content:space-between;padding:10px 0;${i<a.length-1?'border-bottom:1px solid var(--border);':''}font-size:0.82rem;"><span style="color:var(--muted)">${k}</span><span style="font-weight:600">${v}</span></div>`).join('');
