@@ -308,7 +308,8 @@ body{font-family:Barlow,sans-serif;background:var(--cream-mid);color:var(--navy)
   </div>
   <div class="two-col">
     <div class="card tbl-wrap" style="overflow-x:auto;"><div class="card-title">Online Exam Results</div><table class="tbl"><thead><tr><th>Student</th><th>Exam</th><th>Score</th></tr></thead><tbody id="online-results-tbody"><tr><td colspan="3"><div class="skeleton" style="height:100px;border-radius:6px;"></div></td></tr></tbody></table></div>
-    <div class="card tbl-wrap" style="overflow-x:auto;"><div class="card-title">Offline Exam Marks</div><table class="tbl"><thead><tr><th>Student</th><th>Exam</th><th>Score</th></tr></thead><tbody id="offline-results-tbody"><tr><td colspan="3"><div class="skeleton" style="height:100px;border-radius:6px;"></div></td></tr></tbody></table></div>
+    <div class="card tbl-wrap" style="overflow-x:auto;"><div class="card-title">Offline Exam Marks</div><table class="tbl"><thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Report</th></tr></thead><tbody id="offline-results-tbody"><tr><td colspan="4"><div class="skeleton" style="height:100px;border-radius:6px;"></div></td></tr></tbody></table></div>
+    <input type="file" id="report-file-input" accept=".pdf" style="display:none" onchange="handleReportFileSelected(this)">
   </div>
 </div>
 
@@ -1833,7 +1834,7 @@ async function loadExams() {
 
 
 async function loadResults() {
-  const { data } = await sb.from('results').select('*, exams(id, title, type, exam_type), students(id, current_class, users(full_name))').order('created_at', { ascending: false });
+  const { data } = await sb.from('results').select('*, exams(id, title, type, exam_type, report_url), students(id, current_class, users(full_name))').order('created_at', { ascending: false });
   allResults = data || [];
 }
 
@@ -2998,12 +2999,51 @@ async function saveAttendance() {
 // -- Marks --
 async function renderMarks() {
   await loadResults();
+  // Also refresh exam report_url data
+  const examIds = [...new Set(allResults.map(r => r.exam_id).filter(Boolean))];
+  if (examIds.length) {
+    const { data: examRows } = await sb.from('exams').select('id, report_url').in('id', examIds);
+    if (examRows) examRows.forEach(e => { allResults.forEach(r => { if (r.exam_id === e.id && r.exams) r.exams.report_url = e.report_url; }); });
+  }
   const online = allResults.filter(r=>r.exams?.exam_type==='mcq'||r.exams?.type==='online_mcq');
   const offline = allResults.filter(r=>r.exams?.exam_type!=='mcq'&&r.exams?.type!=='online_mcq');
   const pct = r => r.total_marks ? Math.round(r.marks_obtained/r.total_marks*100)+'%' : '--';
-  const rows = arr => arr.length ? arr.map(r=>`<tr><td><div style="display:flex;align-items:center;gap:8px"><div class="stu-av">${(r.students?.users?.full_name||'S').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)}</div>${r.students?.users?.full_name||'Student'}</div></td><td style="font-size:0.78rem">${r.exams?.title||'--'}</td><td style="font-weight:700">${r.marks_obtained}/${r.total_marks||'?'} <span style="color:var(--muted);font-size:0.75rem">(${pct(r)})</span></td></tr>`).join('') : '<tr><td colspan="3" style="padding:20px;text-align:center;color:var(--muted);font-size:0.82rem;">No results yet</td></tr>';
-  document.getElementById('online-results-tbody').innerHTML = rows(online);
-  document.getElementById('offline-results-tbody').innerHTML = rows(offline);
+  const onlineRows = arr => arr.length ? arr.map(r=>`<tr><td><div style="display:flex;align-items:center;gap:8px"><div class="stu-av">${(r.students?.users?.full_name||'S').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)}</div>${r.students?.users?.full_name||'Student'}</div></td><td style="font-size:0.78rem">${r.exams?.title||'--'}</td><td style="font-weight:700">${r.marks_obtained}/${r.total_marks||'?'} <span style="color:var(--muted);font-size:0.75rem">(${pct(r)})</span></td></tr>`).join('') : '<tr><td colspan="3" style="padding:20px;text-align:center;color:var(--muted);font-size:0.82rem;">No results yet</td></tr>';
+  const offlineRows = arr => arr.length ? arr.map(r=>{
+    const rptUrl = r.exams?.report_url;
+    const examId = r.exam_id;
+    const rptCell = rptUrl
+      ? `<a href="${rptUrl}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:rgba(42,157,110,0.1);color:var(--green);border:1px solid rgba(42,157,110,0.3);border-radius:6px;font-size:0.72rem;font-weight:600;text-decoration:none;cursor:pointer">📊 View</a>
+         <button onclick="triggerReportUpload('${examId}')" style="margin-left:4px;padding:3px 8px;background:none;border:1px solid var(--border);border-radius:6px;font-size:0.68rem;color:var(--muted);cursor:pointer" title="Replace report">↑</button>`
+      : `<button onclick="triggerReportUpload('${examId}')" style="padding:3px 10px;background:rgba(26,46,90,0.07);color:var(--navy);border:1px solid rgba(26,46,90,0.15);border-radius:6px;font-size:0.72rem;font-weight:600;cursor:pointer">📤 Upload</button>`;
+    return `<tr><td><div style="display:flex;align-items:center;gap:8px"><div class="stu-av">${(r.students?.users?.full_name||'S').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)}</div>${r.students?.users?.full_name||'Student'}</div></td><td style="font-size:0.78rem">${r.exams?.title||'--'}</td><td style="font-weight:700">${r.marks_obtained}/${r.total_marks||'?'} <span style="color:var(--muted);font-size:0.75rem">(${pct(r)})</span></td><td>${rptCell}</td></tr>`;
+  }).join('') : '<tr><td colspan="4" style="padding:20px;text-align:center;color:var(--muted);font-size:0.82rem;">No results yet</td></tr>';
+  document.getElementById('online-results-tbody').innerHTML = onlineRows(online);
+  document.getElementById('offline-results-tbody').innerHTML = offlineRows(offline);
+}
+
+let _reportUploadExamId = null;
+function triggerReportUpload(examId) {
+  _reportUploadExamId = examId;
+  const inp = document.getElementById('report-file-input');
+  inp.value = '';
+  inp.click();
+}
+async function handleReportFileSelected(inp) {
+  if (!inp.files || !inp.files[0]) return;
+  const file = inp.files[0];
+  if (file.type !== 'application/pdf') { toast('Please upload a PDF file.', 'error'); return; }
+  const examId = _reportUploadExamId;
+  if (!examId) return;
+  const path = `exam-reports/${examId}/${Date.now()}_${file.name.replace(/\s+/g,'_')}`;
+  toast('Uploading report…');
+  const { error: upErr } = await sb.storage.from('reports').upload(path, file, { upsert: true, contentType: 'application/pdf' });
+  if (upErr) { toast('Upload failed: ' + upErr.message, 'error'); return; }
+  const { data: { publicUrl } } = sb.storage.from('reports').getPublicUrl(path);
+  const { error: dbErr } = await sb.from('exams').update({ report_url: publicUrl }).eq('id', examId);
+  if (dbErr) { toast('Error saving URL: ' + dbErr.message, 'error'); return; }
+  toast('Report uploaded successfully! Students can now view it.', 'success');
+  await renderMarks();
 }
 
 async function populateMarksStudents() {

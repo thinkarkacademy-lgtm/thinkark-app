@@ -388,7 +388,7 @@
   </div>
   <div class="two-col">
     <div class="card"><div class="card-title">Subject-wise Scores</div><div id="subj-bars"><div class="skeleton" style="height:120px;border-radius:6px;"></div></div></div>
-    <div class="card"><div class="card-title">Recent Results</div><table class="rtbl"><thead><tr><th>Exam</th><th>Score</th><th>%</th></tr></thead><tbody id="results-tbody"><tr><td colspan="3"><div class="skeleton" style="height:80px;border-radius:6px;"></div></td></tr></tbody></table></div>
+    <div class="card"><div class="card-title">Recent Results</div><table class="rtbl"><thead><tr><th>Exam</th><th>Score</th><th>%</th><th>Report</th></tr></thead><tbody id="results-tbody"><tr><td colspan="4"><div class="skeleton" style="height:80px;border-radius:6px;"></div></td></tr></tbody></table></div>
   </div>
 </div>
 
@@ -526,7 +526,7 @@ async function loadNotifications() {
 
 async function loadResults() {
   if (!studentData) return;
-  const { data } = await sb.from('results').select('*, exams(title, subject_id, subjects(name), total_marks, type, scheduled_date)').eq('student_id', studentData.id).order('submitted_at', { ascending: false });
+  const { data } = await sb.from('results').select('*, exams(title, subject_id, subjects(name), total_marks, type, scheduled_date, report_url)').eq('student_id', studentData.id).order('submitted_at', { ascending: false });
   allResults = data || [];
 }
 
@@ -831,12 +831,15 @@ function renderPerformance() {
 
   // Results table
   if (allResults.length === 0) {
-    document.getElementById('results-tbody').innerHTML = '<tr><td colspan="3" class="empty-state" style="padding:24px;text-align:center;color:var(--muted)">No results yet</td></tr>';
+    document.getElementById('results-tbody').innerHTML = '<tr><td colspan="4" class="empty-state" style="padding:24px;text-align:center;color:var(--muted)">No results yet</td></tr>';
   } else {
     document.getElementById('results-tbody').innerHTML = allResults.slice(0,8).map(r=>{
       const pct = r.total_marks ? Math.round(r.marks_obtained/r.total_marks*100) : null;
       const pctColor = pct>=75?'var(--green)':pct>=50?'var(--orange)':'var(--red)';
-      return `<tr><td>${r.exams?.title||'Exam'}</td><td style="font-weight:700">${r.marks_obtained}/${r.total_marks||'?'}</td><td style="font-weight:700;color:${pctColor}">${pct!=null?pct+'%':'--'}</td></tr>`;
+      const rpt = r.exams?.report_url
+        ? `<a href="${r.exams.report_url}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:rgba(42,157,110,0.1);color:var(--green);border:1px solid rgba(42,157,110,0.3);border-radius:6px;font-size:0.72rem;font-weight:600;text-decoration:none">📊 View</a>`
+        : `<span style="color:var(--muted);font-size:0.75rem">—</span>`;
+      return `<tr><td>${r.exams?.title||'Exam'}</td><td style="font-weight:700">${r.marks_obtained}/${r.total_marks||'?'}</td><td style="font-weight:700;color:${pctColor}">${pct!=null?pct+'%':'--'}</td><td>${rpt}</td></tr>`;
     }).join('');
   }
 }
